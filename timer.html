@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b2b">
+  <title>5 Minute Timer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #172b2b;
+      color: #f2efe4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 38%, #264343 0, #172b2b 62%);
+    }
+
+    main {
+      width: min(100%, 440px);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      color: #c3d5c7;
+      font-size: clamp(1rem, 3vw, 1.2rem);
+      font-weight: 600;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      margin: 0 0 36px;
+      color: #a8b9ad;
+      font-size: .95rem;
+    }
+
+    .clock {
+      position: relative;
+      width: min(100%, 340px);
+      aspect-ratio: 1;
+      margin: 0 auto 36px;
+      display: grid;
+      place-items: center;
+    }
+
+    .clock svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .track, .progress {
+      fill: none;
+      stroke-width: 7;
+    }
+
+    .track { stroke: #3a5550; }
+
+    .progress {
+      stroke: #d4bf85;
+      stroke-linecap: round;
+      transition: stroke-dashoffset .2s linear;
+    }
+
+    .readout { position: relative; }
+
+    .time {
+      font-size: clamp(4.5rem, 20vw, 6.5rem);
+      font-variant-numeric: tabular-nums;
+      font-weight: 300;
+      letter-spacing: -.075em;
+      line-height: 1;
+    }
+
+    .status {
+      min-height: 1.5em;
+      margin: 15px 0 0;
+      color: #a8b9ad;
+      font-size: .85rem;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    button {
+      min-width: 120px;
+      min-height: 50px;
+      padding: 12px 22px;
+      border: 1px solid #8a9e91;
+      border-radius: 999px;
+      background: transparent;
+      color: #f2efe4;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, transform .2s;
+    }
+
+    button:hover { background: #35514c; }
+    button:active { transform: scale(.97); }
+    button:focus-visible { outline: 3px solid #e2ce98; outline-offset: 3px; }
+
+    .primary {
+      border-color: #d4bf85;
+      background: #d4bf85;
+      color: #172b2b;
+    }
+
+    .primary:hover { background: #ead79f; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .progress, button { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Five minute timer</h1>
+    <p class="subtitle">A little space to focus.</p>
+
+    <div class="clock">
+      <svg viewBox="0 0 340 340" aria-hidden="true">
+        <circle class="track" cx="170" cy="170" r="153"></circle>
+        <circle class="progress" id="progress" cx="170" cy="170" r="153"></circle>
+      </svg>
+      <div class="readout">
+        <div class="time" id="time" role="timer" aria-label="5 minutes remaining">5:00</div>
+        <p class="status" id="status" role="status" aria-live="polite">Ready</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="primary" id="start" type="button">Start</button>
+      <button id="reset" type="button">Reset</button>
+    </div>
+  </main>
+
+  <script>
+    const DURATION = 5 * 60 * 1000;
+    const circumference = 2 * Math.PI * 153;
+    const time = document.getElementById('time');
+    const status = document.getElementById('status');
+    const progress = document.getElementById('progress');
+    const startButton = document.getElementById('start');
+    const resetButton = document.getElementById('reset');
+
+    let remaining = DURATION;
+    let deadline = 0;
+    let intervalId = null;
+    let audioContext = null;
+
+    progress.style.strokeDasharray = circumference;
+
+    function render() {
+      const seconds = Math.ceil(remaining / 1000);
+      const label = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      time.textContent = label;
+      time.setAttribute('aria-label', `${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds remaining`);
+      document.title = `${label} · 5 Minute Timer`;
+      progress.style.strokeDashoffset = circumference * (1 - remaining / DURATION);
+    }
+
+    function playChime() {
+      if (!audioContext) return;
+      audioContext.resume().then(() => {
+        const notes = [523.25, 659.25, 783.99];
+        const now = audioContext.currentTime;
+        notes.forEach((frequency, index) => {
+          const start = now + index * .18;
+          [1, 2].forEach((harmonic) => {
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.value = frequency * harmonic;
+            gain.gain.setValueAtTime(.0001, start);
+            gain.gain.exponentialRampToValueAtTime(harmonic === 1 ? .11 : .025, start + .025);
+            gain.gain.exponentialRampToValueAtTime(.0001, start + 1.35);
+            oscillator.connect(gain).connect(audioContext.destination);
+            oscillator.start(start);
+            oscillator.stop(start + 1.36);
+          });
+        });
+      }).catch(() => {});
+    }
+
+    function tick() {
+      remaining = Math.max(0, deadline - Date.now());
+      render();
+      if (remaining === 0) {
+        clearInterval(intervalId);
+        intervalId = null;
+        startButton.textContent = 'Start again';
+        status.textContent = 'Time is up';
+        playChime();
+      }
+    }
+
+    startButton.addEventListener('click', () => {
+      if (intervalId !== null) {
+        tick();
+        if (intervalId === null) return;
+        clearInterval(intervalId);
+        intervalId = null;
+        startButton.textContent = 'Resume';
+        status.textContent = 'Paused';
+        return;
+      }
+
+      if (remaining === 0) remaining = DURATION;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        try {
+          audioContext ||= new AudioContextClass();
+          audioContext.resume().catch(() => {});
+        } catch (_) { /* Timer still works if audio is unavailable. */ }
+      }
+      deadline = Date.now() + remaining;
+      intervalId = setInterval(tick, 100);
+      startButton.textContent = 'Pause';
+      status.textContent = 'Counting down';
+      render();
+    });
+
+    resetButton.addEventListener('click', () => {
+      clearInterval(intervalId);
+      intervalId = null;
+      remaining = DURATION;
+      startButton.textContent = 'Start';
+      status.textContent = 'Ready';
+      render();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && intervalId !== null) tick();
+    });
+
+    render();
+  </script>
+</body>
+</html>
