@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pizza size calculator</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff8e9;color:#302419;font:16px Arial,sans-serif}
+body:before{content:"";display:block;height:24px;background:conic-gradient(#be3525 25%,transparent 0 50%,#be3525 0 75%,transparent 0) 0 0/24px 24px}
+main{max-width:1100px;margin:auto;padding:clamp(28px,6vw,76px) 20px}
+header{text-align:center;margin-bottom:42px}
+h1,h2{font-family:Georgia,serif;margin:0;letter-spacing:-.045em}
+h1{font-size:clamp(40px,6.5vw,78px);color:#ac2e1d;line-height:1.05}
+p{line-height:1.55;color:#675643;margin:14px 0 0}
+#sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+article{position:relative;background:#fffefa;border:1.5px solid #513924;border-radius:20px;padding:26px 22px;box-shadow:0 4px #513924}
+article.best{border-color:#226046;box-shadow:0 4px #226046}
+.badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:20px;background:#226046;color:white;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;padding:7px 15px}
+svg{display:block;margin:auto;filter:drop-shadow(0 4px 0 #a95b242d)}
+h2{text-align:center;font-size:36px;margin:8px 0 24px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{min-width:0;font-size:14px;font-weight:bold}
+.box{display:flex;align-items:center;background:#fffaf1;border:1px solid #bcaa94;border-radius:9px;padding:0 10px;margin-top:7px;color:#76634d;gap:5px}
+.box:focus-within{outline:3px solid #226046}
+input{width:100%;min-width:0;appearance:textfield;border:none;outline:none;background:none;font: bold 19px Arial;color:#302419;padding:12px 0}
+input::-webkit-inner-spin-button{appearance:none}
+dl{margin:22px 0 0;font-size:14px;font-variant-numeric:tabular-nums}
+dl div{display:flex;align-items:baseline;justify-content:space-between;gap:6px;border-top:1px dashed #dacbb7;padding:15px 0}
+dl div:last-child{padding-bottom:0}
+dd{margin:0;font-weight:bold;font-size:17px;overflow-wrap:anywhere;text-align:right}
+.best .cost{color:#226046}
+footer{text-align:center;font-size:14px;margin-top:28px}
+@media(max-width:870px){#sizes{grid-template-columns:1fr;gap:34px}main{max-width:475px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Pizza size calculator</h1>
+<p>Enter the price and diameter of each pizza to find the best deal.</p>
+</header>
+<section id="sizes" aria-label="Pizza sizes"></section>
+<footer><p>Area change compares each pizza with the size before it. The lowest price per square inch wins.</p></footer>
+</main>
+<script>
+const sizes = document.getElementById('sizes');
+function pizza(radius) {
+  let toppings = '';
+  for (let i=0;i<8;i++) {
+    toppings += `<g transform="rotate(${i*45})">
+      <circle cy="-60" r="13" fill="#c53720" stroke="#9c301c" stroke-width="2"/>
+      <path d="M-6 -62q1 -5 6 -5" fill="none" stroke="#ed7150" stroke-width="3" stroke-linecap="round"/>
+      <path d="M19 -49q-13 -2 -10 11q11 1 10 -11" fill="#46733b"/>
+      <path d="M-33 -80L0 0" stroke="#883817" stroke-width="2"/>
+      ${i%2 ? '<circle cy="-28" r="12" fill="#c53720" stroke="#9c301c" stroke-width="2"/>' : ''}
+    </g>`;
+  }
+  return `<svg aria-hidden="true" width="122" height="122" viewBox="-104 -104 208 208">
+    <g transform="scale(${radius})">
+    <circle r="99" fill="#e99942" stroke="#723817" stroke-width="4"/>
+    <circle r="93" fill="none" stroke="#ffca72" stroke-width="4" stroke-dasharray="24 9 7 11"/>
+    <circle r="83" fill="#ffcf61" stroke="#bc4722" stroke-width="6"/>
+    ${toppings}</g></svg>`;
+}
+sizes.innerHTML = ['Small','Medium','Giant'].map((name,i)=>`
+  <article aria-labelledby="size${i}">
+    <span class="badge" hidden>Best value</span>
+    ${pizza([.63,.8,1][i])}
+    <h2 id="size${i}">${name}</h2>
+    <div class="fields">
+      <label>Price<span class="box">$<input aria-label="${name} price in dollars" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00"></span></label>
+      <label>Diameter<span class="box"><input aria-label="${name} diameter in inches" type="number" inputmode="decimal" min="0" step="any" placeholder="0">in</span></label>
+    </div>
+    <dl aria-live="polite">
+      <div><dt>Total area</dt><dd>—</dd></div>
+      <div><dt>Price per in²</dt><dd class="cost">—</dd></div>
+      <div><dt>Area change</dt><dd>${i?'—':'Baseline'}</dd></div>
+    </dl>
+  </article>`).join('');
+
+const cards = [...sizes.children];
+function calculate(price, diameter) {
+  const area = diameter > 0 ? Math.PI * (diameter/2)**2 : NaN;
+  return {area, cost: price >= 0 ? price/area : NaN};
+}
+function update(){
+  const results = cards.map(card=>calculate(...Array.from(card.querySelectorAll('input'),input=>input.valueAsNumber)));
+  const costs = results.map(r=>r.cost).filter(Number.isFinite);
+  results.forEach(({area,cost},i)=>{
+    const card = cards[i];
+    const [total,unit,change] = card.querySelectorAll('dd');
+    total.textContent = Number.isFinite(area) ? area.toFixed(2)+' in²' : '—';
+    unit.textContent = Number.isFinite(cost) ? '$'+cost.toFixed(4) : '—';
+    if(i){
+      const percent = (area/results[i-1].area-1)*100;
+      change.textContent = Number.isFinite(percent) ? (percent>0?'+':'')+percent.toFixed(1)+'%' : '—';
+    }
+    const best = costs.length>=2 && cost===Math.min(...costs);
+    card.classList.toggle('best',best);
+    card.querySelector('.badge').hidden = !best;
+  });
+}
+sizes.addEventListener('input',update);
+update();
+</script>
+</body>
+</html>
