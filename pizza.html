@@ -41,7 +41,7 @@ footer{text-align:center;font-size:14px;margin-top:28px}
 <p>Enter the price and diameter of each pizza to find the best deal.</p>
 </header>
 <section id="sizes" aria-label="Pizza sizes"></section>
-<footer><p>Area change compares each pizza with the size before it. The lowest price per square inch wins.</p></footer>
+<footer><p>The percentage shows how much the price per square inch changes from the previous size. The lowest price per square inch wins.</p></footer>
 </main>
 <script>
 const sizes = document.getElementById('sizes');
@@ -63,19 +63,20 @@ function pizza(radius) {
     <circle r="83" fill="#ffcf61" stroke="#bc4722" stroke-width="6"/>
     ${toppings}</g></svg>`;
 }
-sizes.innerHTML = ['Small','Medium','Giant'].map((name,i)=>`
+const defaults = [["Small",18,8], ["Medium",25,12], ["Giant",41,16]];
+sizes.innerHTML = defaults.map(([name,price,diameter],i)=>`
   <article aria-labelledby="size${i}">
     <span class="badge" hidden>Best value</span>
     ${pizza([.63,.8,1][i])}
     <h2 id="size${i}">${name}</h2>
     <div class="fields">
-      <label>Price<span class="box">$<input aria-label="${name} price in dollars" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00"></span></label>
-      <label>Diameter<span class="box"><input aria-label="${name} diameter in inches" type="number" inputmode="decimal" min="0" step="any" placeholder="0">in</span></label>
+      <label>Price<span class="box">$<input aria-label="${name} price in dollars" type="number" inputmode="decimal" min="0" step="any" value="${price}" placeholder="0.00"></span></label>
+      <label>Diameter<span class="box"><input aria-label="${name} diameter in inches" type="number" inputmode="decimal" min="0" step="any" value="${diameter}" placeholder="0">in</span></label>
     </div>
     <dl aria-live="polite">
       <div><dt>Total area</dt><dd>—</dd></div>
       <div><dt>Price per in²</dt><dd class="cost">—</dd></div>
-      <div><dt>Area change</dt><dd>${i?'—':'Baseline'}</dd></div>
+      <div><dt>Price per in² change</dt><dd>${i?'—':'Baseline'}</dd></div>
     </dl>
   </article>`).join('');
 
@@ -93,7 +94,8 @@ function update(){
     total.textContent = Number.isFinite(area) ? area.toFixed(2)+' in²' : '—';
     unit.textContent = Number.isFinite(cost) ? '$'+cost.toFixed(4) : '—';
     if(i){
-      const percent = (area/results[i-1].area-1)*100;
+      const previousCost = results[i-1].cost;
+      const percent = previousCost > 0 ? (cost/previousCost - 1)*100 : NaN;
       change.textContent = Number.isFinite(percent) ? (percent>0?'+':'')+percent.toFixed(1)+'%' : '—';
     }
     const best = costs.length>=2 && cost===Math.min(...costs);
